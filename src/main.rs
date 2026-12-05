@@ -2975,7 +2975,7 @@ mod tests {
         let makefile = fs::read_to_string(root.join("Makefile")).unwrap();
         let agents = fs::read_to_string(root.join("AGENTS.md")).unwrap();
 
-        let mut zips = Vec::new();
+        let mut archives = Vec::new();
         for line in workflow.lines() {
             let line = line.trim();
             let Some(rest) = line.strip_prefix("dist/srv-") else {
@@ -2990,22 +2990,22 @@ mod tests {
                     continue;
                 }
                 let full = format!("dist/srv-{token}");
-                if !full.ends_with(".zip") {
+                if !full.ends_with(".tar.xz") {
                     let base = full.rsplit('/').next().unwrap().to_owned();
-                    zips.push(format!("{base}.zip"));
+                    archives.push(format!("{base}.tar.xz"));
                 }
             }
         }
-        zips.sort();
-        zips.dedup();
+        archives.sort();
+        archives.dedup();
         assert!(
-            !zips.is_empty(),
+            !archives.is_empty(),
             "release workflow should list packaged Linux binaries"
         );
-        for zip in &zips {
+        for archive in &archives {
             assert!(
-                readme.contains(zip),
-                "README.md should document release archive {zip}"
+                readme.contains(archive),
+                "README.md should document release archive {archive}"
             );
         }
 
