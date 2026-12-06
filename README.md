@@ -6,15 +6,15 @@ Serve a file or directory over HTTP. Directory listings are browsable, Markdown 
 
 ## Install
 
-Download the archive for your platform from [GitHub releases](https://github.com/laputa-systems/srv/releases). The archives are `srv-aarch64-apple-darwin.zip`, `srv-aarch64-unknown-linux-musl-static.zip`, and `srv-x86_64-unknown-linux-musl-static.zip`. On x86_64 Linux:
+Download the archive for your platform from [GitHub releases](https://github.com/laputa-systems/srv/releases). The archives are `srv-aarch64-apple-darwin.tar.xz`, `srv-aarch64-unknown-linux-musl-static.tar.xz`, and `srv-x86_64-unknown-linux-musl-static.tar.xz`. On x86_64 Linux:
 
 ```sh
-unzip srv-x86_64-unknown-linux-musl-static.zip
+tar -xJf srv-x86_64-unknown-linux-musl-static.tar.xz
 mkdir -p ~/.local/bin
 install -m 755 srv-x86_64-unknown-linux-musl-static ~/.local/bin/srv
 ```
 
-Put `~/.local/bin` on your `PATH`. Linux archives are statically linked; on macOS, unzip `srv-aarch64-apple-darwin.zip` and install `srv-aarch64-apple-darwin` the same way.
+Put `~/.local/bin` on your `PATH`. Linux archives are statically linked; on macOS, extract `srv-aarch64-apple-darwin.tar.xz` and install `srv-aarch64-apple-darwin` the same way.
 
 ## Use
 

@@ -5,7 +5,7 @@ ARG TARGETARCH
 ARG LLVM_VERSION=23.1.5
 ARG LLVM_RELEASE_SHA=c4f9b08
 ARG MOLD_VERSION=3.0.0
-ARG MOLD_RELEASE_SHA=cfb4aab
+ARG MOLD_RELEASE_SHA=967cac2
 ARG RUSTUP_VERSION=1.29.1
 ARG RUSTUP_X86_64_SHA256=331228566cc931f32cd684f9bebc5956a5e5d7394c8d5de595f196a658ab98e6
 ARG RUSTUP_AARCH64_SHA256=1ddf36182ac5d1782dbeefcb9bea7f5f9412d88f4a0d5047b1564a223624e8c6
@@ -40,19 +40,19 @@ RUN case "$TARGETARCH" in \
 
 # mold links the release binaries. It is a musl-linked prerelease build, so it runs
 # inside Alpine; clang selects it through --ld-path in musl-cargo.
-ADD https://github.com/joshuarli/mold/releases/download/mold-musl-${MOLD_VERSION}-${MOLD_RELEASE_SHA}/mold-${MOLD_VERSION}-x86_64-linux-musl.tar.gz /tmp/mold-x86_64.tar.gz
-ADD https://github.com/joshuarli/mold/releases/download/mold-musl-${MOLD_VERSION}-${MOLD_RELEASE_SHA}/mold-${MOLD_VERSION}-aarch64-linux-musl.tar.gz /tmp/mold-aarch64.tar.gz
+ADD https://github.com/joshuarli/mold/releases/download/mold-musl-${MOLD_VERSION}-${MOLD_RELEASE_SHA}/mold-${MOLD_VERSION}-x86_64-linux-musl.tar.xz /tmp/mold-x86_64.tar.xz
+ADD https://github.com/joshuarli/mold/releases/download/mold-musl-${MOLD_VERSION}-${MOLD_RELEASE_SHA}/mold-${MOLD_VERSION}-aarch64-linux-musl.tar.xz /tmp/mold-aarch64.tar.xz
 RUN case "$TARGETARCH" in \
-        amd64) archive=/tmp/mold-x86_64.tar.gz ;; \
-        arm64) archive=/tmp/mold-aarch64.tar.gz ;; \
+        amd64) archive=/tmp/mold-x86_64.tar.xz ;; \
+        arm64) archive=/tmp/mold-aarch64.tar.xz ;; \
         *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && echo 'd6e47d61b74961a60868ad308acad4dfdc199e7ec97d61d65728e6ef1d6c2565  /tmp/mold-x86_64.tar.gz' | sha256sum -c - \
-    && echo '2d904b170d804008ada80157f8f18d9920d3ccc1e49e27d80123d01e386668f3  /tmp/mold-aarch64.tar.gz' | sha256sum -c - \
+    && echo '906086a5a1ee4243685a06d8f3a74eeda870e05eb5e4b0b527e4accd58dfaf57  /tmp/mold-x86_64.tar.xz' | sha256sum -c - \
+    && echo 'aa5f79f53724025e158e500f01bdabe08b7ecbf61672a7fb34aa8d43f42c80b9  /tmp/mold-aarch64.tar.xz' | sha256sum -c - \
     && mkdir -p /opt/mold \
     && tar xf "$archive" -C /opt/mold --strip-components=1 \
     && /opt/mold/bin/mold --version \
-    && rm /tmp/mold-x86_64.tar.gz /tmp/mold-aarch64.tar.gz
+    && rm /tmp/mold-x86_64.tar.xz /tmp/mold-aarch64.tar.xz
 
 RUN for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do \
         stub_dir="/usr/lib/srv-crt/$target"; \
