@@ -63,6 +63,12 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(select(classes, CONFIG), (set(), []))
         self.assertFalse(is_relevant(classes_of({'src/old.rs': 'D'})))
 
+    def test_actions_lock_selects_no_mutants(self) -> None:
+        classes = classes_of({'.github/workflows/actions.lock': 'A'})
+        self.assertEqual(classes, {'.github/workflows/actions.lock': 'irrelevant'})
+        self.assertFalse(is_relevant(classes))
+        self.assertEqual(select(classes, CONFIG), (set(), []))
+
     def test_missing_critical_declaration_fails_visibly(self):
         self.assertEqual(load_config(DECLARED)['scope'], ['src/main.rs'])
         for text, message in [
