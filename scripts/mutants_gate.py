@@ -13,6 +13,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / '.cargo/mutants-gate.toml'
 WORK = ROOT / '.work/mutants-gate'
+ACTIONS_LOCK = '.github/workflows/actions.lock'
 GATE = {'Makefile', '.github/workflows/ci.yml', '.cargo/mutants.toml',
         '.cargo/mutants-gate.toml', 'scripts/mutants_gate.py', 'scripts/test_mutants_gate.py'}
 
@@ -30,6 +31,8 @@ def untested(pending):
 def classify(path, status, config):
     if path in GATE:
         return 'gate'
+    if path == ACTIONS_LOCK:
+        return 'irrelevant'
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in config['irrelevant']):
         return 'irrelevant'
     if path.startswith('src/') and path.endswith('.rs'):
