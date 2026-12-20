@@ -162,36 +162,306 @@ jobs:
       - name: Verify Linux ELF artifacts are fully static
         run: |
           set -euo pipefail
-          shopt -s globstar nullglob
-          command -v readelf >/dev/null
-          X86_64_COUNT=0
-          AARCH64_COUNT=0
-          for binary in dist/**/*; do
-            [[ -f "$binary" ]] || continue
-            if ! readelf -h "$binary" >/dev/null 2>&1; then
-              continue
-            fi
-            machine=$(readelf -h "$binary" | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')
-            case "$machine" in
-              "Advanced Micro Devices X86-64") X86_64_COUNT=$((X86_64_COUNT + 1)) ;;
-              AArch64) AARCH64_COUNT=$((AARCH64_COUNT + 1)) ;;
-              *) printf '%s has unsupported ELF machine %s\n' "$binary" "$machine" >&2; exit 1 ;;
-            esac
-            program_headers=$(readelf -lW "$binary")
-            if [[ "$program_headers" == *INTERP* ]]; then
-              printf '%s has a dynamic ELF interpreter\n' "$binary" >&2
-              exit 1
-            fi
-            dynamic_section=$(readelf -dW "$binary")
-            if [[ "$dynamic_section" == *NEEDED* ]]; then
-              printf '%s has a dynamic library dependency\n' "$binary" >&2
-              exit 1
-            fi
-          done
-          if [[ "$X86_64_COUNT" -ne 1 || "$AARCH64_COUNT" -ne 1 ]]; then
-            printf 'Expected one x86_64 and one aarch64 Linux ELF artifact, found x86_64=%s aarch64=%s\n' "$X86_64_COUNT" "$AARCH64_COUNT" >&2
-            exit 1
-          fi
+          python3 - dist <<'PY'
+          import argparse
+          import hashlib
+          import os
+          import re
+          import struct
+          import sys
+          from pathlib import Path, PurePosixPath
+
+          MACHINES = {62: "x86_64", 183: "aarch64"}
+          ELFCLASS64 = 2
+          ELFDATA2LSB = 1
+          ET_EXEC = 2
+          ET_DYN = 3
+          PT_LOAD = 1
+          PT_DYNAMIC = 2
+          PT_INTERP = 3
+          PF_X = 1
+          DT_NULL = 0
+          DT_NEEDED = 1
+          DT_STRTAB = 5
+          DT_STRSZ = 10
+          DT_SONAME = 14
+          DT_FLAGS_1 = 0x6ffffffb
+          DF_1_PIE = 0x08000000
+          SHT_NOBITS = 8
+          GCC_COMMENT_PREFIX = b"GCC:"
+          TRACE_REQUIRED = ("/usr/lib/libc.a", "crtbegin")
+          RUST_SYSROOT_MARKER = "/rustlib/"
+          TRACE_FORBIDDEN = (
+              ".rustup/",
+              "/self-contained/",
+              "-linux-gnu/",
+              "libc.so",
+          )
+
+
+          class NotElfError(ValueError):
+              pass
+
+
+          def fail(message):
+              print(f"verify-static-elf: {message}", file=sys.stderr)
+              return 1
+
+
+          def read_elf(data):
+              if data[:4] != b"\x7fELF":
+                  return None
+              if len(data) < 64:
+                  raise ValueError("ELF header is truncated")
+              if data[4] != ELFCLASS64 or data[5] != ELFDATA2LSB:
+                  raise ValueError("not a little-endian ELF64 file")
+              machine = struct.unpack_from("<H", data, 18)[0]
+              if machine not in MACHINES:
+                  raise ValueError(f"unsupported ELF machine {machine}")
+              program_offset = struct.unpack_from("<Q", data, 32)[0]
+              entry_size = struct.unpack_from("<H", data, 54)[0]
+              entries = struct.unpack_from("<H", data, 56)[0]
+              headers = []
+              if entries:
+                  if entry_size < 56:
+                      raise ValueError("program header table is truncated")
+                  for index in range(entries):
+                      offset = program_offset + index * entry_size
+                      if offset + 56 > len(data):
+                          raise ValueError("program header table is truncated")
+                      kind, flags = struct.unpack_from("<II", data, offset)
+                      file_offset, virtual_address = struct.unpack_from("<QQ", data, offset + 8)
+                      file_size = struct.unpack_from("<Q", data, offset + 32)[0]
+                      headers.append((kind, flags, file_offset, virtual_address, file_size))
+              return machine, headers
+
+
+          def dynamic_entries(data, offset, size, strict=False):
+              end = min(len(data), offset + size)
+              entries = []
+              while offset + 16 <= end:
+                  tag, value = struct.unpack_from("<qQ", data, offset)
+                  if tag == DT_NULL:
+                      return entries
+                  entries.append((tag, value))
+                  offset += 16
+              if strict:
+                  raise ValueError("ELF dynamic segment has no DT_NULL")
+              return entries
+
+
+          def virtual_to_file_offset(headers, address):
+              for kind, _flags, file_offset, virtual_address, file_size in headers:
+                  if kind == PT_LOAD and virtual_address <= address < virtual_address + file_size:
+                      return file_offset + address - virtual_address
+              raise ValueError("dynamic string table is outside every loadable segment")
+
+
+          def dynamic_strings(data, headers, entries):
+              values = dict(reversed(entries))
+              if DT_STRTAB not in values:
+                  return [], [], b""
+              start = virtual_to_file_offset(headers, values[DT_STRTAB])
+              table = data[start : start + values.get(DT_STRSZ, 0)]
+
+              def name(index):
+                  if index >= len(table):
+                      raise ValueError("dynamic string index is outside the string table")
+                  return table[index:].split(b"\0", 1)[0].decode("utf-8", errors="replace")
+
+              needed = [name(value) for tag, value in entries if tag == DT_NEEDED]
+              sonames = [name(value) for tag, value in entries if tag == DT_SONAME]
+              return needed, sonames, table
+
+
+          def forbidden_library(name):
+              if name.startswith("libgcc_s"):
+                  return "libgcc_s"
+              if name == "libc.so.6" or name.startswith("ld-linux"):
+                  return "glibc"
+              return None
+
+
+          def gcc_comments(data):
+              section_offset = struct.unpack_from("<Q", data, 40)[0]
+              entry_size = struct.unpack_from("<H", data, 58)[0]
+              count = struct.unpack_from("<H", data, 60)[0]
+              names_index = struct.unpack_from("<H", data, 62)[0]
+              if not section_offset or not count:
+                  return []
+              if entry_size < 64 or section_offset + count * entry_size > len(data):
+                  raise ValueError("section header table is truncated")
+              sections = [
+                  struct.unpack_from("<IIQQQQ", data, section_offset + index * entry_size)
+                  for index in range(count)
+              ]
+              if names_index >= count:
+                  raise ValueError("section name table index is out of range")
+              names_offset, names_size = sections[names_index][4], sections[names_index][5]
+              names = data[names_offset : names_offset + names_size]
+              found = []
+              for name_index, kind, _flags, _address, offset, size in sections:
+                  if kind == SHT_NOBITS or names[name_index:].split(b"\0", 1)[0] != b".comment":
+                      continue
+                  for entry in data[offset : offset + size].split(b"\0"):
+                      if entry.startswith(GCC_COMMENT_PREFIX):
+                          found.append(entry.decode("utf-8", errors="replace"))
+              return found
+
+
+          def check_executable(data, headers, dynamic, sonames):
+              elf_type = struct.unpack_from("<H", data, 16)[0]
+              pie = elf_type == ET_DYN and not sonames and any(
+                  tag == DT_FLAGS_1 and value & DF_1_PIE for tag, value in dynamic
+              )
+              if elf_type != ET_EXEC and not pie:
+                  raise ValueError("not an ELF executable (expected ET_EXEC or PIE)")
+              entry = struct.unpack_from("<Q", data, 24)[0]
+              if not entry or not any(
+                  kind == PT_LOAD and flags & PF_X and address <= entry < address + size
+                  and offset + size <= len(data)
+                  for kind, flags, offset, address, size in headers
+              ):
+                  raise ValueError("ELF entry point is outside every file-backed executable segment")
+
+
+          def check_elf(path, machine_name=None, checksum=None):
+              data = path.read_bytes()
+              if checksum is not None and hashlib.sha256(data).hexdigest() != checksum:
+                  raise ValueError("SHA-256 mismatch")
+              parsed = read_elf(data)
+              if parsed is None:
+                  raise NotElfError("not an ELF file")
+              machine, headers = parsed
+              strict = machine_name is not None
+              dynamic = None
+              for kind, _flags, offset, _address, size in headers:
+                  if kind == PT_DYNAMIC:
+                      if strict:
+                          if dynamic is not None:
+                              raise ValueError("multiple ELF dynamic segments")
+                          if offset + size > len(data) or size % 16:
+                              raise ValueError("invalid ELF dynamic segment")
+                      dynamic = dynamic_entries(data, offset, size, strict)
+              dynamic = dynamic or []
+              if strict and any(tag == DT_NEEDED for tag, _value in dynamic):
+                  raise ValueError("declares a dynamic library dependency (DT_NEEDED)")
+              needed, sonames, table = dynamic_strings(data, headers, dynamic)
+              for name in needed:
+                  reason = forbidden_library(name)
+                  if reason is not None:
+                      raise ValueError(f"has a {reason} runtime dependency: DT_NEEDED {name}")
+              for name in sonames:
+                  if name.startswith("libgcc_s"):
+                      raise ValueError(f"bundles a libgcc_s library: SONAME {name}")
+              for entry in table.split(b"\0"):
+                  if entry.startswith(b"GLIBC_"):
+                      raise ValueError(f"requires glibc symbol version {entry.decode()}")
+              if any(kind == PT_INTERP for kind, _flags, _offset, _address, _size in headers):
+                  raise ValueError("has a dynamic ELF interpreter")
+              if needed:
+                  raise ValueError("has a dynamic library dependency")
+              if machine_name is not None:
+                  if MACHINES[machine] != machine_name:
+                      raise ValueError(f"expected {machine_name}, found {MACHINES[machine]}")
+                  check_executable(data, headers, dynamic, sonames)
+              comments = gcc_comments(data)
+              if comments:
+                  raise ValueError("links GCC-built objects: .comment contains " + "; ".join(comments))
+              return machine
+
+
+          def inside_link_directory(line):
+              path = PurePosixPath(line.strip())
+              return not path.is_absolute() and ".." not in path.parts
+
+
+          def trace_failure(trace):
+              try:
+                  source = trace.read_text(encoding="utf-8", errors="replace")
+              except OSError as error:
+                  return f"cannot read linker trace {trace}: {error}"
+              for marker in TRACE_FORBIDDEN:
+                  if marker in source:
+                      return f"linker trace contains a non-builder path: {marker}"
+              for line in source.splitlines():
+                  if RUST_SYSROOT_MARKER in line and not inside_link_directory(line):
+                      return f"linker trace contains a non-builder path: {RUST_SYSROOT_MARKER}"
+              for marker in TRACE_REQUIRED:
+                  if marker not in source:
+                      return f"linker trace does not name {marker}"
+              return None
+
+
+          def main():
+              parser = argparse.ArgumentParser(prog="verify-static-elf", allow_abbrev=False)
+              parser.add_argument("--trace", type=Path)
+              parser.add_argument("--machine", choices=MACHINES.values(), help="expected machine of one packaged executable")
+              parser.add_argument("--sha256", help="expected SHA-256 of that packaged executable")
+              parser.add_argument("artifacts", nargs="+", type=Path)
+              args = parser.parse_args()
+              if (args.machine is None) != (args.sha256 is None):
+                  parser.error("--machine and --sha256 must be supplied together")
+              if args.sha256 is not None:
+                  if re.fullmatch("[0-9a-fA-F]{64}", args.sha256) is None:
+                      parser.error("--sha256 expected 64 hexadecimal digits")
+                  args.sha256 = args.sha256.lower()
+                  if len(args.artifacts) != 1 or not args.artifacts[0].is_file():
+                      return fail("--machine and --sha256 require one explicit regular file")
+              explicit = []
+              scanned = []
+              for artifact in args.artifacts:
+                  if artifact.is_symlink():
+                      return fail(f"symlink is not followed: {artifact}")
+                  if not artifact.exists():
+                      return fail(f"artifact does not exist: {artifact}")
+                  if artifact.is_dir():
+                      for directory, names, filenames in os.walk(artifact, followlinks=False):
+                          current = Path(directory)
+                          names[:] = [name for name in names if not (current / name).is_symlink()]
+                          for name in filenames:
+                              path = current / name
+                              if path.is_file() and not path.is_symlink():
+                                  scanned.append(path)
+                  else:
+                      explicit.append(artifact)
+              machines = set()
+              verified = 0
+              for path in explicit:
+                  try:
+                      machines.add(check_elf(path, args.machine, args.sha256))
+                      verified += 1
+                  except (OSError, ValueError, struct.error) as error:
+                      return fail(f"{path}: {error}")
+              for path in scanned:
+                  try:
+                      machine = check_elf(path)
+                  except NotElfError:
+                      continue
+                  except (OSError, ValueError, struct.error) as error:
+                      return fail(f"{path}: {error}")
+                  machines.add(machine)
+                  verified += 1
+              if any(artifact.is_dir() for artifact in args.artifacts):
+                  missing = sorted(set(MACHINES.values()) - set(MACHINES[machine] for machine in machines))
+                  if missing:
+                      return fail("expected at least one artifact for " + ", ".join(missing))
+              if not machines:
+                  return fail("no static ELF artifacts found")
+              if args.trace is not None:
+                  error = trace_failure(args.trace)
+                  if error is not None:
+                      return fail(error)
+              if args.machine is None:
+                  print(f"verified {verified} ELF artifacts")
+              else:
+                  print(f"verified static ELF and SHA-256 for {args.machine}")
+              return 0
+
+
+          if __name__ == "__main__":
+              raise SystemExit(main())
+          PY
 
       - name: Validate and package release artifacts
         run: |
