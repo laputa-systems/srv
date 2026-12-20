@@ -8,7 +8,7 @@ workflows:
         - 'taiki-e/install-action@v2.90.4'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/buildlib@v0.16.0'
+        - 'laputa-systems/buildlib@v0.16.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
@@ -46,9 +46,9 @@ dependencies:
         commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
         owner_id: 5429470
         repo_id: 288485773
-    'laputa-systems/buildlib@v0.16.0':
-        ref: 'v0.16.0'
-        commit: 'sha1-dfc5e9af2f9a74e2fe85c819b4922fa670679f44'
+    'laputa-systems/buildlib@v0.16.1':
+        ref: 'v0.16.1'
+        commit: 'sha1-c15befa75a744f5b6f6e3b48de2b0691a8894096'
         owner_id: 283495689
         repo_id: 1455604523
         uses:
