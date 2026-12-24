@@ -4,8 +4,8 @@ ADD --checksum=sha256:720a05ea4b6dbac75d19bb8fd9540e5083a429f0023aeb2bb08f19f97a
 ARG TARGETARCH
 ARG LLVM_VERSION=23.1.5
 ARG LLVM_RELEASE_SHA=4c2254e
-ARG MOLD_VERSION=3.0.0
-ARG MOLD_RELEASE_SHA=967cac2
+ARG MOLD_VERSION=3.1.0
+ARG MOLD_RELEASE_SHA=5464524
 ARG RUSTUP_VERSION=1.29.1
 ARG RUSTUP_X86_64_SHA256=331228566cc931f32cd684f9bebc5956a5e5d7394c8d5de595f196a658ab98e6
 ARG RUSTUP_AARCH64_SHA256=1ddf36182ac5d1782dbeefcb9bea7f5f9412d88f4a0d5047b1564a223624e8c6
@@ -47,8 +47,8 @@ RUN case "$TARGETARCH" in \
         arm64) archive=/tmp/mold-aarch64.tar.xz ;; \
         *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && echo '906086a5a1ee4243685a06d8f3a74eeda870e05eb5e4b0b527e4accd58dfaf57  /tmp/mold-x86_64.tar.xz' | sha256sum -c - \
-    && echo 'aa5f79f53724025e158e500f01bdabe08b7ecbf61672a7fb34aa8d43f42c80b9  /tmp/mold-aarch64.tar.xz' | sha256sum -c - \
+    && echo '031d33c380d1a99b2e399766b36a4186a39267aed4b606dc0235b086a9b97250  /tmp/mold-x86_64.tar.xz' | sha256sum -c - \
+    && echo '704e80e8937daf8b94d4a28f07e78b87c5323dbd02592ab8ea8f5b1c33d60db0  /tmp/mold-aarch64.tar.xz' | sha256sum -c - \
     && mkdir -p /opt/mold \
     && tar xf "$archive" -C /opt/mold --strip-components=1 \
     && /opt/mold/bin/mold --version \
