@@ -84,11 +84,16 @@ ENV PATH="/opt/llvm-musl/bin:/root/.cargo/bin:$PATH" \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="/opt/llvm-musl/bin/clang" \
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="/opt/llvm-musl/bin/clang"
 
-RUN rustup toolchain install nightly-2026-09-15 \
+# The channel comes from rust-toolchain.toml, so the image holds the toolchain
+# that rustup selects in the mounted repository.
+COPY rust-toolchain.toml /srv/
+RUN channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' /srv/rust-toolchain.toml)" \
+    && rustup toolchain install "$channel" \
     --target x86_64-unknown-linux-musl \
     --target aarch64-unknown-linux-musl \
     --component rust-src \
-    --component llvm-tools-preview
+    --component llvm-tools-preview \
+    && rustup default "$channel"
 
 # Host proc-macro links search rustc's target library directory for CRT
 # startup objects. Keep those objects available there without changing the
