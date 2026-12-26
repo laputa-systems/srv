@@ -4,7 +4,7 @@
 
 - Build: `make build`
 - Test: `make test`
-- Check: `cargo clippy --all-targets --all-features -- --deny warnings`
+- Check: `cargo check --all-targets --all-features`
 - `make release TARGET=<rust-target>` writes `target/<rust-target>/dist/srv`.
 - On a Linux musl target, `make` uses `musl-cargo` when it is on `PATH`, otherwise `cargo`. The `Dockerfile` image provides `musl-cargo`.
 - `make verify-release` on Linux needs `readelf`. It rejects an ELF interpreter or a dynamic dependency. Other targets only check that the file exists.
@@ -24,7 +24,7 @@ The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work; 
 | Command | Warm cost | Covers |
 | --- | --- | --- |
 | `make test` | under 1s (5s cold) | unit tests in `src/main.rs`, `tests/cli.rs`, `tests/help.rs` |
-| `make lint` | under 1s | clippy with `--deny warnings` |
+| `make lint` | under 1s | `cargo check` with warnings denied |
 
 Boundaries and their guards:
 

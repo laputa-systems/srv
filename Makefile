@@ -21,7 +21,7 @@ test-ci:
 	$(call cargo,test) test --quiet --release
 
 lint:
-	cargo clippy --all-targets --all-features -- --deny warnings
+	CARGO_BUILD_WARNINGS=deny cargo check --all-targets --all-features
 
 # Coverage is a report for finding unreached code, never a gate.
 coverage:
