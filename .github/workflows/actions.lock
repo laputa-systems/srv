@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
-        - 'taiki-e/install-action@v2.90.19'
+        - 'taiki-e/install-action@v2.91.10'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'laputa-systems/buildlib@v0.17.0'
@@ -53,8 +53,8 @@ dependencies:
         repo_id: 1455604523
         uses:
             - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-    'taiki-e/install-action@v2.90.19':
-        ref: 'v2.90.19'
-        commit: 'sha1-b1bff72f9b577aab3eca17ec2d85fb5926c2c457'
+    'taiki-e/install-action@v2.91.10':
+        ref: 'v2.91.10'
+        commit: 'sha1-fa9a24974447b01f323a039fb99616ba813a2037'
         owner_id: 43724913
         repo_id: 442947557
