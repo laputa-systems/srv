@@ -27,15 +27,16 @@ jobs:
           persist-credentials: false
       - uses: laputa-systems/buildlib/setup@v0.17.0
         with:
-          tools: kache
+          tools: forge
           lock: .github/tools.lock.json
-      - id: repomod-kache
-        uses: laputa-systems/buildlib/kache-restore@v0.17.0
+      - id: forge
+        uses: laputa-systems/buildlib/forge-restore@v0.17.0
         with:
           target: native
       - name: lint
         run: make lint
-      - uses: laputa-systems/buildlib/kache-save@v0.17.0
+      - uses: laputa-systems/buildlib/forge-save@v0.17.0
+        if: github.ref == 'refs/heads/main'
         with:
-          key: ${{ steps.repomod-kache.outputs.key }}
-          cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
+          key: ${{ steps.forge.outputs.key }}
+          cache-hit: ${{ steps.forge.outputs.cache-hit }}
