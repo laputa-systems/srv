@@ -1,6 +1,29 @@
 {
   "schema": 1,
   "tools": {
+    "forge": {
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "forge-0.2.4.nightly20261109-aarch64-apple-darwin.tar.xz",
+          "sha256": "8ba27553fbeff491941c3398e437b2c911c2110c73face39dae14c3d830b7ad1",
+          "size": 10282504
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "forge-0.2.4.nightly20261109-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "1ac7808acfb2346bcd09499088ac4ba54e74ea27ac98ffc1d80b903ccce80729",
+          "size": 35732404
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "forge-0.2.4.nightly20261109-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "c38f2b0cea2433f31f6460716baa6c8ac4d7245aa4aeb106bf0b50bd9dd57a68",
+          "size": 37388296
+        }
+      },
+      "product": "forge",
+      "repository": "laputa-systems/forge",
+      "tag": "release-a64817340a324123b77c432f0c6c04350fe098a2",
+      "version": "0.2.4.nightly20261109"
+    },
     "kache": {
       "assets": {
         "aarch64-apple-darwin": {

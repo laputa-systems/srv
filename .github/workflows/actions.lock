@@ -5,6 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
+        - 'laputa-systems/buildlib@v0.17.0'
         - 'taiki-e/install-action@v2.91.10'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'

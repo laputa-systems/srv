@@ -1,4 +1,8 @@
 NAME       := srv
+
+# Builds use Forge when it is on PATH (the buildlib forge tool installs it),
+# and plain cargo otherwise.
+CARGO ?= $(if $(shell command -v forge 2>/dev/null),forge,cargo)
 HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 TARGET_ENV := $(shell printf '%s' "$(TARGET)" | tr '[:lower:]-' '[:upper:]_')
@@ -7,7 +11,7 @@ comma      := ,
 # Setting RUSTFLAGS replaces the target rustflags from .cargo/config.toml, so the
 # macOS unused-dylib link argument is repeated for release builds.
 RELEASE_RUSTFLAGS := -Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort $(if $(findstring apple-darwin,$(TARGET)),-Clink-arg=-Wl$(comma)-dead_strip_dylibs)
-cargo = $(if $(findstring -linux-musl,$(TARGET)),,$(if $(filter release-static test,$(1)),CARGO_TARGET_$(TARGET_ENV)_LINKER=clang ,)$(if $(filter release-static,$(1)),RUSTFLAGS="$(RELEASE_RUSTFLAGS)")) MUSL_TARGET="$(TARGET)" MUSL_BUILD_MODE="$(1)" $(CARGO_CMD)
+cargo = $(if $(findstring -linux-musl,$(TARGET)),,$(if $(filter release-static test,$(1)),CARGO_TARGET_$(TARGET_ENV)_LINKER=clang ,)$(if $(filter release-static,$(1)),RUSTFLAGS="$(RELEASE_RUSTFLAGS)")) MUSL_TARGET="$(TARGET)" MUSL_BUILD_MODE="$(1)" $(if $(filter release-static,$(1)),$(CARGO_CMD),$(CARGO))
 
 .PHONY: build test test-ci lint coverage mutants-selftest mutants-diff release verify-release install
 
@@ -21,7 +25,7 @@ test-ci:
 	$(call cargo,test) test --quiet --release
 
 lint:
-	CARGO_BUILD_WARNINGS=deny cargo check --all-targets --all-features
+	CARGO_BUILD_WARNINGS=deny $(CARGO) check --all-targets --all-features
 
 # Coverage is a report for finding unreached code, never a gate.
 coverage:
