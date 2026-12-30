@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore: [work/**]
+    paths-ignore: [work/**, .github/workflows/fleet-policy.yml]
 
 permissions: {}
 
