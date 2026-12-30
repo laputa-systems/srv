@@ -3,23 +3,23 @@
   "inputs": [
     {
       "name": "crabc-static-aarch64-unknown-linux-musl.tar.xz",
-      "version": "release-9e3b3d6cb8670098d07a99885dc77a82e5821e3d",
-      "sha256": "c3aee4fa92a7c41d6ff844d2c5fcdf6f07d176627a54e227dfbc3bad225ac6a9",
-      "size": 1997368,
+      "version": "release-545572bab9b64b2411d9ee25b247ef1ee462db5c",
+      "sha256": "4f69b77ec5effc689cd2dcc311825d60253a2989f8334d99fee9670c0d18a850",
+      "size": 1999576,
       "target": "aarch64-unknown-linux-musl",
       "urls": [
-        "https://github.com/joshuarli/crabc/releases/download/release-9e3b3d6cb8670098d07a99885dc77a82e5821e3d/crabc-static-aarch64-unknown-linux-musl.tar.xz"
+        "https://github.com/joshuarli/crabc/releases/download/release-545572bab9b64b2411d9ee25b247ef1ee462db5c/crabc-static-aarch64-unknown-linux-musl.tar.xz"
       ],
       "license": "Apache-2.0"
     },
     {
       "name": "crabc-static-x86_64-unknown-linux-musl.tar.xz",
-      "version": "release-9e3b3d6cb8670098d07a99885dc77a82e5821e3d",
-      "sha256": "f71ca9c5ab44dbc151fcfc5541214d9066946088128bac1be0945d1b9c1a6297",
-      "size": 2006896,
+      "version": "release-545572bab9b64b2411d9ee25b247ef1ee462db5c",
+      "sha256": "ef08d70a2c2a0581498380ca278e123e7361fd2c0710520c2322c8e766d020d2",
+      "size": 2011984,
       "target": "x86_64-unknown-linux-musl",
       "urls": [
-        "https://github.com/joshuarli/crabc/releases/download/release-9e3b3d6cb8670098d07a99885dc77a82e5821e3d/crabc-static-x86_64-unknown-linux-musl.tar.xz"
+        "https://github.com/joshuarli/crabc/releases/download/release-545572bab9b64b2411d9ee25b247ef1ee462db5c/crabc-static-x86_64-unknown-linux-musl.tar.xz"
       ],
       "license": "Apache-2.0"
     }
