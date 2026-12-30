@@ -6,9 +6,8 @@
 - Test: `make test`
 - Check: `cargo check --all-targets --all-features`
 - `make release TARGET=<rust-target>` writes `target/<rust-target>/dist/srv`.
-- On a Linux musl target, `make` uses `musl-cargo` when it is on `PATH`, otherwise `cargo`. The `Dockerfile` image provides `musl-cargo`.
-- `make verify-release` on Linux needs `readelf`. It rejects an ELF interpreter or a dynamic dependency. Other targets only check that the file exists.
-- The GitHub `release` workflow is `workflow_dispatch` on the default branch. It builds macOS ARM64 and Linux x86_64 and AArch64, runs the Linux checks, and publishes prerelease `release-<sha>` with the macOS arm64 zip and the two static Linux zips.
+- On Linux, `make release` runs `tasks/build.xsh`, which has Buildlib link the pinned static Crabc libc (`tasks/crabc.lock.json`) and reject an ELF interpreter or a dynamic dependency, then runs the tests linked the same way. It needs `mold`.
+- The GitHub `release` workflow is `workflow_dispatch` on the default branch. It builds and tests macOS ARM64 and Linux x86_64 and AArch64, and publishes prerelease `release-<sha>` with the macOS arm64 zip and the two static Linux zips.
 - Only GET is served. The connection closes after one response.
 - Each connection gets its own thread, up to 64 at once; another is answered 503 and closed. A connection has 30 seconds to send its request, and a response write that blocks for 30 seconds drops it.
 - A directory serves `index.html` when that lookup is a file, and a listing otherwise. `.md` and `.markdown` render as HTML. A file argument is served for every URL, unless the file is a onefile archive (an HTML document with a ZIP archive appended), in which case the page is served at `/` and archive entries at their paths.

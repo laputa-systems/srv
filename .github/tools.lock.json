@@ -69,6 +69,24 @@
       "repository": "joshuarli/kache",
       "tag": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
       "version": ""
+    },
+    "mold": {
+      "assets": {
+        "aarch64-unknown-linux-musl": {
+          "name": "mold-3.1.0-aarch64-linux-musl.tar.xz",
+          "sha256": "704e80e8937daf8b94d4a28f07e78b87c5323dbd02592ab8ea8f5b1c33d60db0",
+          "size": 3670148
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "mold-3.1.0-x86_64-linux-musl.tar.xz",
+          "sha256": "031d33c380d1a99b2e399766b36a4186a39267aed4b606dc0235b086a9b97250",
+          "size": 4372604
+        }
+      },
+      "product": "mold",
+      "repository": "joshuarli/mold",
+      "tag": "mold-musl-3.1.0-5464524",
+      "version": "3.1.0"
     }
   }
 }
