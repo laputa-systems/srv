@@ -1,0 +1,429 @@
+#!/bin/sh
+set -eu
+
+buildlib_program=${buildlib_program:-buildlib-tasks}
+
+fail() { printf '%s: %s\n' "$buildlib_program" "$*" >&2; exit 1; }
+usage_error() { printf '%s: %s\n' "$buildlib_program" "$*" >&2; exit 2; }
+newline='
+'
+uid=$(id -u)
+
+is_digest() {
+    [ "${#1}" -eq 64 ] || return 1
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+}
+
+is_revision() {
+    [ "${#1}" -eq 40 ] || return 1
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+}
+
+valid_module_path() {
+    vmp_path=$1
+    case "$vmp_path" in
+        ''|/*|*/|*//*) return 1 ;;
+        */*) ;;
+        *)
+            case "$vmp_path" in [A-Za-z0-9_]*.xsh) ;; *) return 1 ;; esac
+            case "$vmp_path" in *[!A-Za-z0-9_.]*) return 1 ;; esac
+            return 0
+            ;;
+    esac
+    vmp_rest=$vmp_path
+    while :; do
+        case "$vmp_rest" in
+            */*) vmp_segment=${vmp_rest%%/*}; vmp_rest=${vmp_rest#*/}; vmp_last=0 ;;
+            *) vmp_segment=$vmp_rest; vmp_rest=''; vmp_last=1 ;;
+        esac
+        [ -n "$vmp_segment" ] || return 1
+        if [ "$vmp_last" = 1 ]; then
+            case "$vmp_segment" in
+                *.xsh) vmp_stem=${vmp_segment%.xsh} ;;
+                *) return 1 ;;
+            esac
+            [ -n "$vmp_stem" ] || return 1
+            case "$vmp_stem" in [A-Za-z_]*) ;; *) return 1 ;; esac
+            case "$vmp_stem" in *[!A-Za-z0-9_]*) return 1 ;; esac
+        else
+            case "$vmp_segment" in [A-Za-z_]*) ;; *) return 1 ;; esac
+            case "$vmp_segment" in *[!A-Za-z0-9_]*) return 1 ;; esac
+        fi
+        [ "$vmp_last" = 0 ] || break
+    done
+    return 0
+}
+
+private() {
+    listing=$(LC_ALL=C ls -lnd -- "$@") || return 1
+    count=0
+    while read -r mode _ owner rest; do
+        count=$((count + 1))
+        case "$mode" in ?????w*|????????w*) return 1 ;; esac
+        [ "$owner" = "$uid" ] || return 1
+    done <<EOF
+$listing
+EOF
+    [ "$count" -eq "$#" ]
+}
+
+select_target() {
+    host_system=$(uname -s) || fail 'cannot read host system'
+    host_machine=$(uname -m) || fail 'cannot read host machine'
+    host="$host_system:$host_machine"
+    case "$host" in
+        Linux:x86_64) target=x86_64-unknown-linux-musl ;;
+        Linux:aarch64|Linux:arm64) target=aarch64-unknown-linux-musl ;;
+        Darwin:arm64) target=aarch64-apple-darwin ;;
+        *) fail "unsupported host $host for executor: xsh" ;;
+    esac
+}
+
+missing_features() {
+    cpuinfo=${SYNC_CPUINFO:-/proc/cpuinfo} flags='' missing=''
+    if [ -r "$cpuinfo" ]; then
+        while IFS=: read -r field value; do
+            case "$field" in flags*) flags="$value "; break ;; esac
+        done < "$cpuinfo"
+    fi
+    if [ -z "$flags" ]; then
+        [ -z "${SYNC_CPUINFO:-}" ] || fail "no CPU flags in SYNC_CPUINFO: $cpuinfo"
+        return 0
+    fi
+    for feature in cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes pclmulqdq; do
+        case "$flags" in *" $feature "*) ;; *) missing="$missing $feature" ;; esac
+    done
+}
+
+select_cache() {
+    if [ -n "${RUNNER_TEMP:-}" ]; then
+        cache=$RUNNER_TEMP/buildlib-xsh
+    else
+        cache=${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/buildlib-xsh
+    fi
+    case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
+}
+
+# Runtime records keep the format of bootstrap/xsh-runtime.lock; consumer locks add archive and
+# module records.
+parse_lock() {
+    lock_file=$1
+    if [ "${target:-}" = x86_64-unknown-linux-musl ]; then
+        missing=''
+        missing_features
+        if [ -n "$missing" ]; then
+            portable=${lock_file%.lock}-portable.lock
+            [ -f "$portable" ] || fail "this CPU lacks$missing, which the standard runtime needs, and there is no $portable"
+            lock_file=$portable
+        fi
+    fi
+    [ -f "$lock_file" ] || fail "lock is not a readable file: $lock_file"
+    runtime_url='' runtime_size='' runtime_digest='' runtime_source=''
+    archive_url='' archive_size='' archive_digest=''
+    module_names='' module_sums='' module_listed='' module_count=0 module_nested=0
+    runtime_pin=''
+    while read -r first second third fourth fifth sixth || [ -n "$first" ]; do
+        case "$first" in
+            archive)
+                [ -z "$fifth$sixth" ] && [ -n "$second" ] && [ -n "$third" ] && [ -n "$fourth" ] || fail 'invalid archive lock record'
+                case "$second" in https://?*) ;; *) fail 'archive URL must use HTTPS' ;; esac
+                case "$third" in ''|0|0*|*[!0-9]*) fail 'invalid archive size' ;; esac
+                is_digest "$fourth" || fail 'invalid archive SHA-256'
+                [ -z "$archive_url" ] || fail 'duplicate archive'
+                archive_url=$second archive_size=$third archive_digest=$fourth
+                ;;
+            module)
+                [ -z "$fourth$fifth$sixth" ] && [ -n "$second" ] && [ -n "$third" ] || fail 'invalid module lock record'
+                valid_module_path "$second" || fail "invalid module name: $second"
+                is_digest "$third" || fail "invalid SHA-256 for module $second"
+                case "$newline$module_listed" in *"$newline$second "*) fail "duplicate module: $second" ;; esac
+                case "$second" in */*) module_nested=1 ;; esac
+                module_listed="$module_listed$second $third$newline"
+                module_names="$module_names $second"
+                module_sums="$module_sums$third  ./$second$newline"
+                module_count=$((module_count + 1))
+                ;;
+            runtime)
+                [ -z "$third$fourth$fifth$sixth" ] && [ -n "$second" ] || fail 'invalid runtime pin record'
+                is_revision "$second" || fail 'invalid runtime pin revision'
+                [ -z "$runtime_pin" ] || fail 'duplicate runtime pin'
+                runtime_pin=$second
+                ;;
+            *)
+                [ -z "$sixth" ] && [ -n "$second" ] && [ -n "$third" ] && [ -n "$fourth" ] && [ -n "$fifth" ] || fail 'invalid runtime lock record'
+                case "$first" in
+                    x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|aarch64-apple-darwin) ;;
+                    *) fail "unknown target in runtime lock: $first" ;;
+                esac
+                case "$second" in https://?*) ;; *) fail 'runtime URL must use HTTPS' ;; esac
+                case "$third" in ''|0|0*|*[!0-9]*) fail 'invalid runtime size' ;; esac
+                is_digest "$fourth" || fail 'invalid runtime SHA-256'
+                is_revision "$fifth" || fail 'invalid runtime source revision'
+                if [ "$first" = "$target" ]; then
+                    [ -z "$runtime_url" ] || fail "duplicate XSH runtime for $target"
+                    runtime_url=$second runtime_size=$third runtime_digest=$fourth runtime_source=$fifth
+                fi
+                ;;
+        esac
+    done < "$lock_file"
+    if [ "$module_nested" = 1 ] && [ -z "$runtime_pin" ]; then
+        fail 'nested module rows require a runtime pin'
+    fi
+}
+
+# OpenSSL uses the CPU's SHA instructions, which BusyBox does not. Without a match from it, sha256sum decides.
+has_digest() {
+    if command -v openssl >/dev/null 2>&1; then
+        sum=$(openssl dgst -sha256 -r < "$1" 2>/dev/null) || sum=''
+        [ "${sum%% *}" != "$2" ] || return 0
+    fi
+    sum=$(sha256sum < "$1") || return 1
+    [ "${sum%% *}" = "$2" ]
+}
+
+verify_file() {
+    actual=$(wc -c < "$1") || return 1
+    [ "$((actual + 0))" = "$2" ] && has_digest "$1" "$3"
+}
+
+# Every start checks this file, so it is read once: the digest settles the size too.
+runtime_valid() {
+    [ ! -L "$runtime_product" ] && [ -f "$runtime_product" ] && [ -x "$runtime_product" ] &&
+        private "$runtime_product" && has_digest "$runtime_product" "$runtime_digest"
+}
+
+acquire_runtime() {
+    cache_root=$1
+    reacquire=${2:-0}
+    command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
+    saved_umask=$(umask)
+    umask 077
+    [ ! -L "$cache_root" ] || fail 'runtime cache is a symlink'
+    mkdir -p "$cache_root"
+    private "$cache_root" || fail "runtime cache must be owned by uid $uid and not group- or world-writable: $cache_root"
+    runtime_product=$cache_root/$runtime_digest
+    if runtime_valid; then
+        umask "$saved_umask"
+        return 0
+    fi
+    if [ "$reacquire" = 1 ] && [ -e "$runtime_product" ] && [ ! -L "$runtime_product" ]; then
+        printf '%s: rejecting corrupt or partial cached runtime: %s\n' "$buildlib_program" "$runtime_product" >&2
+        rm -rf -- "$runtime_product" || fail "cannot remove corrupt cached runtime: $runtime_product"
+    fi
+    if [ ! -e "$runtime_product" ] && [ ! -L "$runtime_product" ]; then
+        stage=$(mktemp -d "$cache_root/.xsh-run.XXXXXXXX")
+        fetching=''
+        trap 'rm -rf "$stage"' 0
+        interrupted() {
+            if [ -n "$fetching" ]; then
+                kill -TERM "$fetching" 2>/dev/null || :
+                wait "$fetching" 2>/dev/null || :
+            fi
+            rm -rf "$stage"
+            trap - "$1" 0
+            kill -"$1" "$$"
+            exit "$2"
+        }
+        trap 'interrupted HUP 129' HUP
+        trap 'interrupted INT 130' INT
+        trap 'interrupted QUIT 131' QUIT
+        trap 'interrupted TERM 143' TERM
+        candidate=$stage/$runtime_digest
+        if [ -n "${BUILDLIB_XSH_RUNTIME_ASSET:-}" ]; then
+            runtime_asset=$BUILDLIB_XSH_RUNTIME_ASSET
+            case "$runtime_asset" in /*) ;; *) fail 'BUILDLIB_XSH_RUNTIME_ASSET must be an absolute path' ;; esac
+            [ -f "$runtime_asset" ] || fail 'preseeded runtime asset is not a regular file'
+            cp "$runtime_asset" "$candidate" || fail 'cannot copy preseeded runtime asset'
+        else
+            command -v curl >/dev/null 2>&1 || fail 'need curl'
+            curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+                --max-filesize "$runtime_size" --output "$candidate" "$runtime_url" &
+            fetching=$!
+            wait "$fetching"
+            fetching=''
+        fi
+        verify_file "$candidate" "$runtime_size" "$runtime_digest" || fail 'runtime size or SHA-256 mismatch'
+        chmod 700 "$candidate"
+        "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
+        # Publish the verified file under its digest, without replacing a concurrent winner.
+        ln "$candidate" "$cache_root" 2>/dev/null || :
+        rm -rf "$stage"
+        trap - 0 HUP INT QUIT TERM
+    fi
+    runtime_valid || fail "invalid cached runtime: remove $runtime_product and retry"
+    umask "$saved_umask"
+}
+
+library_valid() {
+    lv_dir=$1
+    [ "$module_count" -gt 0 ] || return 1
+    [ ! -L "$lv_dir" ] && [ -d "$lv_dir" ] || return 1
+    lv_expected='.'
+    lv_seen=$newline
+    set --
+    for lv_name in $module_names; do
+        lv_path=$lv_dir
+        lv_rel=''
+        lv_rest=$lv_name
+        while :; do
+            case "$lv_rest" in
+                */*) lv_segment=${lv_rest%%/*}; lv_rest=${lv_rest#*/}; lv_last=0 ;;
+                *) lv_segment=$lv_rest; lv_rest=''; lv_last=1 ;;
+            esac
+            lv_rel=${lv_rel:+$lv_rel/}$lv_segment
+            lv_path=$lv_path/$lv_segment
+            [ ! -L "$lv_path" ] || return 1
+            if [ "$lv_last" = 1 ]; then
+                [ -f "$lv_path" ] || return 1
+            else
+                [ -d "$lv_path" ] || return 1
+            fi
+            case "$lv_seen" in
+                *"$newline$lv_path$newline"*) ;;
+                *)
+                    lv_seen="$lv_seen$lv_path$newline"
+                    set -- "$@" "$lv_path"
+                    ;;
+            esac
+            lv_expected="$lv_expected$newline./$lv_rel"
+            [ "$lv_last" = 0 ] || break
+        done
+    done
+    lv_newline=$(cd -- "$lv_dir" && find . -name "*$newline*" -print) || return 1
+    [ -z "$lv_newline" ] || return 1
+    lv_listing=$(cd -- "$lv_dir" && find . -print) || return 1
+    lv_actual=$(printf '%s\n' "$lv_listing" | LC_ALL=C sort) || return 1
+    lv_wanted=$(printf '%s\n' "$lv_expected" | LC_ALL=C sort -u) || return 1
+    [ "$lv_actual" = "$lv_wanted" ] || return 1
+    private "$lv_dir" "$@" || return 1
+    set --
+    for lv_name in $module_names; do
+        set -- "$@" "./$lv_name"
+    done
+    lv_sums=$(cd -- "$lv_dir" && sha256sum "$@") || return 1
+    [ "$lv_sums$newline" = "$module_sums" ]
+}
+
+acquire_library() {
+    cache_root=$1
+    destination=$2
+    saved_umask=$(umask)
+    umask 077
+    stage=$(mktemp -d "$cache_root/.buildlib-tasks.XXXXXXXX") || fail 'cannot create library staging directory'
+    trap 'rm -rf -- "$stage"' 0
+    trap 'exit 1' HUP INT QUIT TERM
+    archive_file=$stage/archive.zip
+    if [ -n "${BUILDLIB_XSH_LIBRARY_ASSET:-}" ]; then
+        library_asset=$BUILDLIB_XSH_LIBRARY_ASSET
+        case "$library_asset" in /*) ;; *) fail 'BUILDLIB_XSH_LIBRARY_ASSET must be an absolute path' ;; esac
+        [ -f "$library_asset" ] || fail 'preseeded library archive is not a regular file'
+        cp "$library_asset" "$archive_file" || fail 'cannot copy preseeded library archive'
+    else
+        command -v curl >/dev/null 2>&1 || fail 'need curl'
+        curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+            --max-filesize "$archive_size" --output "$archive_file" "$archive_url" || fail 'cannot download buildlib XSH archive'
+    fi
+    verify_file "$archive_file" "$archive_size" "$archive_digest" || fail 'archive size or SHA-256 mismatch'
+    cat > "$stage/extract.xsh" <<'XSH'
+proc extract_archive(source: Path, destination: Path) -> Result[Unit, Error] {
+  archive.extract(source, destination, .Zip, collision: .Refuse, links: .Refuse, special: .Refuse)
+}
+
+match extract_archive(Path(args[0]), Path(args[1])) {
+  Ok(_) => { exit 0 }
+  Err(failure) => {
+    eprint f"buildlib-tasks: cannot extract buildlib XSH archive: {failure.message}"
+    exit 1
+  }
+}
+XSH
+    if ! (unset XSH_MODULE_PATH; exec "$runtime_product" "$stage/extract.xsh" -- "$archive_file" "$stage/tree"); then
+        exit 1
+    fi
+    library_valid "$stage/tree" || fail 'extracted buildlib modules do not match the lock'
+    if [ -e "$destination" ] || [ -L "$destination" ]; then
+        if [ ! -L "$destination" ] && library_valid "$destination"; then
+            rm -rf -- "$stage"
+            trap - 0 HUP INT QUIT TERM
+            umask "$saved_umask"
+            return 0
+        fi
+        fail "cached library appeared while acquiring: $destination"
+    fi
+    cat > "$stage/publish.xsh" <<'XSH'
+match fs.rename_noreplace(Path(args[0]), Path(args[1])) {
+  Ok(_) => { exit 0 }
+  Err(failure) => {
+    eprint $failure.message
+    exit 1
+  }
+}
+XSH
+    if ! (unset XSH_MODULE_PATH; exec "$runtime_product" "$stage/publish.xsh" -- "$stage/tree" "$destination") 2>"$stage/publish.err"; then
+        if [ ! -L "$destination" ] && library_valid "$destination"; then
+            rm -rf -- "$stage"
+            trap - 0 HUP INT QUIT TERM
+            umask "$saved_umask"
+            return 0
+        fi
+        publish_detail=$(cat -- "$stage/publish.err" 2>/dev/null) || publish_detail=''
+        fail "cannot publish library: $destination${publish_detail:+: $publish_detail}"
+    fi
+    rm -rf -- "$stage"
+    trap - 0 HUP INT QUIT TERM
+    umask "$saved_umask"
+}
+
+ensure_library() {
+    cache_root=$1
+    library_product=$cache_root/buildlib-$archive_digest
+    if [ -L "$library_product" ]; then
+        fail "cached library is a symlink: $library_product"
+    fi
+    if [ -e "$library_product" ]; then
+        if library_valid "$library_product"; then
+            return 0
+        fi
+        printf '%s: rejecting corrupt or partial cached library: %s\n' "$buildlib_program" "$library_product" >&2
+        rm -rf -- "$library_product" || fail "cannot remove corrupt cached library: $library_product"
+    fi
+    acquire_library "$cache_root" "$library_product"
+    if [ -L "$library_product" ] || ! library_valid "$library_product"; then
+        fail "published library failed verification: remove $library_product and retry"
+    fi
+}
+
+print_usage() {
+    printf 'usage: %s CATALOG [TASK-ARGS...]\n' "${0##*/}"
+    printf 'Run tasks --json, plan TASK --json or run TASK from CATALOG with the pinned Buildlib XSH modules.\n'
+}
+
+buildlib_tasks_main() {
+    if [ "$#" -gt 0 ]; then
+        case "$1" in
+            -h|--help) print_usage; exit 0 ;;
+        esac
+    fi
+    [ "$#" -ge 1 ] || usage_error 'expected CATALOG [TASK-ARGS...]'
+    catalog=$1
+    shift
+    [ -f "$catalog" ] || usage_error "catalog script not found: $catalog"
+    here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+    lock_file=$here/buildlib-tasks.lock
+    select_target
+    parse_lock "$lock_file"
+    [ -n "$runtime_url" ] || fail "no XSH runtime pinned for $target"
+    [ -z "$runtime_pin" ] || [ "$runtime_source" = "$runtime_pin" ] || fail "runtime pin $runtime_pin does not match pinned runtime revision $runtime_source"
+    [ -n "$archive_url" ] || fail "no buildlib XSH archive pinned in $lock_file"
+    [ "$module_count" -gt 0 ] || fail "no buildlib XSH modules pinned in $lock_file"
+    select_cache
+    acquire_runtime "$cache" 1
+    ensure_library "$cache"
+    XSH_MODULE_PATH=$library_product
+    export XSH_MODULE_PATH
+    exec "$runtime_product" "$catalog" -- "$@"
+}
+
+case "$0" in
+    buildlib-tasks|*/buildlib-tasks) buildlib_tasks_main "$@" ;;
+esac

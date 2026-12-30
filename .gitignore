@@ -1,3 +1,5 @@
 /target
+/srv-*-linux-musl-static
+/srv-*-apple-darwin
 .DS_Store
 /.work/
