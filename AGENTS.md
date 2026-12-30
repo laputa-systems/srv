@@ -15,7 +15,7 @@
 - `normalize_into` rejects a URL whose `..` segments climb above the canonical root.
 - A URL through a symlinked directory can still name a file outside that root. `walk_docs_dir` skips symlink entries, so the `--docs` tree does not list them.
 
-The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work; it records no active campaign. Open tickets are in [TODO.md](TODO.md). [Request-admission mutation scope](docs/mutation-scope.md) maps each critical-gate survivor to its killing test.
+The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work; it records no active campaign. Open tickets are in [work/tickets](work/tickets). [Request-admission mutation scope](docs/mutation-scope.md) maps each critical-gate survivor to its killing test.
 
 ## Verification
 
