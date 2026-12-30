@@ -6,7 +6,7 @@
 - Test: `make test`
 - Check: `cargo check --all-targets --all-features`
 - `make release TARGET=<rust-target>` writes `target/<rust-target>/dist/srv`.
-- On Linux, `make release` runs `tasks/build.xsh`, which links the pinned static Crabc libc (`tasks/crabc.lock.json`), rejects an ELF interpreter or a dynamic dependency, and runs the tests linked the same way. It needs `mold`.
+- On Linux, `make release` runs `tasks/build.xsh`, which has Buildlib link the pinned static Crabc libc (`tasks/crabc.lock.json`) and reject an ELF interpreter or a dynamic dependency, then runs the tests linked the same way. It needs `mold`.
 - The GitHub `release` workflow is `workflow_dispatch` on the default branch. It builds and tests macOS ARM64 and Linux x86_64 and AArch64, and publishes prerelease `release-<sha>` with the macOS arm64 zip and the two static Linux zips.
 - Only GET is served. The connection closes after one response.
 - Each connection gets its own thread, up to 64 at once; another is answered 503 and closed. A connection has 30 seconds to send its request, and a response write that blocks for 30 seconds drops it.
