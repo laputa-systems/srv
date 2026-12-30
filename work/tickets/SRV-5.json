@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/srv",
+    "id": "SRV-5"
+  },
+  "title": "Establish representative serving workloads and resource measurements",
+  "priority": "P3",
+  "state": "open",
+  "problem": "No benchmark measures completed file, directory, Markdown, docs or archive requests, startup, or resource use; regressions have no performance baseline or attribution path. Where: src/main.rs:653, src/main.rs:998, src/main.rs:1103, src/main.rs:1428.",
+  "recommendation": "If performance becomes a project goal, build representative checked end-to-end workloads, record CPU, memory and I/O, and add profiling and paired comparison before setting gates.",
+  "scope": [
+    "src/main.rs"
+  ]
+}

@@ -25,8 +25,15 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: laputa-systems/stuff
-          ref: fc0581bcff6da98bc236730fcad6f1604d6a6f57
+          ref: a5088bd44bf9e2be52808d2fdfdd7968f6c71bc9
           path: policy
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: joshuarli/usr
+          ref: 647f2c1ed235b66b97755a5968898e3854a55f6c
+          path: decision-reader
+          sparse-checkout: tools/work
           persist-credentials: false
       - uses: actions/checkout@v7.0.1
         with:
@@ -43,4 +50,5 @@ jobs:
         env:
           POLICY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           FLEET_POLICY_BASE_TREE: ${{ github.workspace }}/previous
+          FLEET_WORK_READER_PATH: ${{ github.workspace }}/decision-reader/tools/work/work.xsh
         run: fleet/xsh xsh/repomod/convergence_check.xsh -- "$POLICY_BASE" --root "$GITHUB_WORKSPACE/candidate"
