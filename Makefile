@@ -6,13 +6,16 @@ CARGO ?= $(if $(shell command -v forge 2>/dev/null),forge,cargo)
 HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 
-.PHONY: build test lint coverage mutants-selftest mutants-diff release install
+.PHONY: build test test-ci lint coverage mutants-selftest mutants-diff release install
 
 build:
 	$(CARGO) build
 
 test:
 	$(CARGO) test --quiet
+
+test-ci:
+	$(CARGO) test --quiet --release
 
 lint:
 	CARGO_BUILD_WARNINGS=deny $(CARGO) check --all-targets --all-features

@@ -66,8 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The xcode-27 leg builds the native macOS release artifact; macOS tests run on
-          # ubuntu-26.04-arm under the emulated runtime in test-macos-emulated.
+          # The xcode-27 leg builds the native macOS release artifact and runs the native
+          # tests in shadow; macOS tests also run on ubuntu-26.04-arm under the emulated
+          # runtime in test-macos-emulated.
           - runner: xcode-27
             target: aarch64-apple-darwin
           - runner: ubuntu-26.04
@@ -90,6 +91,11 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: make release TARGET="$TARGET"
+      - name: Run macOS tests
+        if: runner.os == 'macOS'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make test-ci TARGET="$TARGET"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: srv-${{ matrix.target }}
