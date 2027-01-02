@@ -66,9 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The xcode-27 leg builds the native macOS release artifact and runs the native
-          # tests in shadow; macOS tests also run on ubuntu-26.04-arm under the emulated
-          # runtime in test-macos-emulated.
+          # The xcode-27 leg builds the native macOS release artifact; native tests run
+          # in shadow in test-macos-native and macOS tests run on ubuntu-26.04-arm under
+          # the emulated runtime in test-macos-emulated.
           - runner: xcode-27
             target: aarch64-apple-darwin
           - runner: ubuntu-26.04
@@ -91,11 +91,6 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: make release TARGET="$TARGET"
-      - name: Run macOS tests
-        if: runner.os == 'macOS'
-        env:
-          TARGET: ${{ matrix.target }}
-        run: make test-ci TARGET="$TARGET"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: srv-${{ matrix.target }}
@@ -112,9 +107,39 @@ jobs:
       commit: ${{ github.sha }}
       cargo_test_args: '--locked'
 
+  test-macos-native:
+    name: macOS tests native (xcode-27, shadow)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash -euo pipefail {0}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: laputa-systems/buildlib/setup@v0.17.0
+        with:
+          tools: kache
+          lock: .github/tools.lock.json
+      - id: kache
+        uses: laputa-systems/buildlib/kache-restore@v0.17.0
+        with:
+          target: native
+      # rust-toolchain.toml selects the pinned nightly; rustup installs it on the first cargo call.
+      - name: Run macOS tests
+        run: make test-ci TARGET=aarch64-apple-darwin
+      - uses: laputa-systems/buildlib/kache-save@v0.17.0
+        with:
+          key: ${{ steps.kache.outputs.key }}
+          cache-hit: ${{ steps.kache.outputs.cache-hit }}
+
   release:
     name: Create pre-release
-    needs: [preflight, build, test-macos-emulated]
+    needs: [preflight, build, test-macos-emulated, test-macos-native]
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
