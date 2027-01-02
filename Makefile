@@ -6,13 +6,16 @@ CARGO ?= $(if $(shell command -v forge 2>/dev/null),forge,cargo)
 HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 
-.PHONY: build test lint coverage mutants-selftest mutants-diff release install
+.PHONY: build test test-ci lint coverage mutants-selftest mutants-diff release install
 
 build:
 	$(CARGO) build
 
 test:
 	$(CARGO) test --quiet
+
+test-ci:
+	$(CARGO) test --quiet --release
 
 lint:
 	CARGO_BUILD_WARNINGS=deny $(CARGO) check --all-targets --all-features
@@ -30,7 +33,7 @@ mutants-selftest:
 mutants-diff: mutants-selftest
 	python3 -B scripts/mutants_gate.py "$(BASE)"
 
-# Builds and tests a release. On Linux both link the pinned Crabc libc.
+# Builds and packages a release; on Linux it also runs the tests, both linked against the pinned Crabc libc.
 release:
 	bootstrap/buildlib-tasks tasks/build.xsh $(TARGET)
 

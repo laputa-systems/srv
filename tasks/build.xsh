@@ -1,4 +1,4 @@
-##! Build one srv release target and test it. Run it with bootstrap/buildlib-tasks.
+##! Build and package one srv release target, and test it on Linux. Run it with bootstrap/buildlib-tasks.
 const RELEASE = ["build", "--locked", "--profile", "dist", "-Z", "build-std=std", "-Z", "build-std-features="]
 const RELEASE_FLAGS = "-Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort"
 const TEST = ["--locked", "--quiet"]
@@ -34,7 +34,6 @@ proc macos_release(target: Str) -> Result[Unit, Error] {
     run_program("cargo", ["cargo", "clean", "-p", "srv", "--profile", "dist", "--target", target])?
     run_program("cargo", ["cargo"] + RELEASE + ["--target", target])?
   }
-  run_program("cargo", ["cargo", "test", "--release"] + TEST)?
   fp"{binary}".copy(to: fp"srv-{target}", overwrite: true)?
 }
 
