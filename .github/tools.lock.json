@@ -28,46 +28,46 @@
       "assets": {
         "aarch64-apple-darwin": {
           "name": "kache-aarch64-apple-darwin.tar.xz",
-          "sha256": "5dd13f8ddf0e5499b457bde563e2f1e2bd792feed5abd32233a9f0305c2f2c07",
-          "size": 304792
+          "sha256": "15c69648984cd77fdfebfd9484f6eb619e125b07ec850cee5286c22334e62517",
+          "size": 344048
         },
         "aarch64-unknown-linux-musl": {
           "name": "kache-aarch64-unknown-linux-musl-static.tar.xz",
-          "sha256": "83f976972a90340c359581a97b6596a4ee850a532df68080255e9e0d8eb43853",
-          "size": 367060
+          "sha256": "1d915fa23443092d65f0b3dbe3aad1f60d93e1caea1df006c8bac0df2b89ef23",
+          "size": 414684
         },
         "x86_64-unknown-linux-musl": {
           "name": "kache-x86_64-unknown-linux-musl-static.tar.xz",
-          "sha256": "f60e79db3fc9873acffae27bae3248f9e6da80ee4bcf94da79f3668da4d1828f",
-          "size": 413448
+          "sha256": "9804e450d33d4701a973036c76cad5971b1a48dad3994c41561e3ec220ea76bf",
+          "size": 464676
         }
       },
       "product": "kache",
       "repository": "joshuarli/kache",
-      "tag": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "tag": "release-ebc800d6f4a898ff58bf11a3e94a361f3390d421",
       "version": ""
     },
     "kache-engine": {
       "assets": {
         "aarch64-apple-darwin": {
           "name": "kache-engine-aarch64-apple-darwin.tar.xz",
-          "sha256": "9c2bd0be9182e28ee7b6c22236c05dcfa84b270bf7e209fe9cdfecc173d029a1",
-          "size": 2876024
+          "sha256": "d381028bfb18bc95955d0bddbb518075b05ba2ca44d1c387f6c817f79f39e984",
+          "size": 3035660
         },
         "aarch64-unknown-linux-musl": {
           "name": "kache-engine-aarch64-unknown-linux-musl-static.tar.xz",
-          "sha256": "f6ad93407fd012399e74d177973bee4bc120e6fc6a4d9277ce0ad4fb858993e6",
-          "size": 3125136
+          "sha256": "3af866098d94cce8b410fb2f54c26956928f57e7120f4a782ba5d50db5c5ccbb",
+          "size": 3296752
         },
         "x86_64-unknown-linux-musl": {
           "name": "kache-engine-x86_64-unknown-linux-musl-static.tar.xz",
-          "sha256": "55556776ce00059faa28c7a10768a5aff3dfb1fb541c0b4f59d832d37d97367d",
-          "size": 3671284
+          "sha256": "1f0f4fb1b89909f75077388f438c2b1b442af4761cb6eb05a38fc3a6153eb8a9",
+          "size": 3869188
         }
       },
       "product": "kache-engine",
       "repository": "joshuarli/kache",
-      "tag": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "tag": "release-ebc800d6f4a898ff58bf11a3e94a361f3390d421",
       "version": ""
     },
     "mold": {
