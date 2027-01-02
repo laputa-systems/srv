@@ -1,10 +1,17 @@
-# libc declares iconv on macOS even when no iconv symbols are used. Avoid
-# loading that unused image at startup; keep Cargo's normal release profile.
-[target.'cfg(target_os = "macos")']
-rustflags = ["-C", "link-arg=-Wl,-dead_strip_dylibs"]
-
 [source.crates-io]
 replace-with = "stuff"
 
 [source.stuff]
 registry = "sparse+https://crates.17166969.xyz/current/crates-io/"
+
+# Links with the lld that ships with Rust, against stubs of the system symbols that owned
+# programs import, so a build needs neither Xcode nor the command line tools. Buildlib's
+# `darwin-sdk` command writes sdk/.
+# libc declares iconv on macOS even when no iconv symbols are used. Avoid
+# loading that unused image at startup; keep Cargo's normal release profile.
+[target.aarch64-apple-darwin]
+linker = "rust-lld"
+rustflags = ["-Clink-arg=-dead_strip_dylibs", "-Clinker-flavor=ld64.lld", "-Clink-args=-platform_version macos 11.0 26.0"]
+
+[env]
+SDKROOT = { value = "sdk", relative = true, force = true }

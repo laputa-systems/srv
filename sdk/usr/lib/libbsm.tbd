@@ -1,0 +1,10 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-macos ]
+install-name: '/usr/lib/libbsm.0.dylib'
+current-version: 1.0
+compatibility-version: 1.0
+exports:
+  - targets: [ arm64-macos ]
+    symbols: [ '_audit_token_to_pid' ]
+...
