@@ -98,14 +98,15 @@ jobs:
 
   test-macos-emulated:
     name: macOS tests emulated (ubuntu-26.04-arm)
-    uses: laputa-systems/action-macos-27-emulated/.github/workflows/workflow-qualify.yml@d0d0cc45eeb4139aba301f610c98e422809722b3
+    uses: laputa-systems/action-macos-27-emulated/.github/workflows/workflow-qualify.yml@805fc85c1b2b8b2ac6dcdcbf67f06dcfb9efadd3
     permissions:
       contents: read
     with:
       consumer: srv
       repository: laputa-systems/srv
       commit: ${{ github.sha }}
-      cargo_test_args: '--locked'
+      # Same release-profile contract as the native shadow leg (make test-ci: cargo test --quiet --release).
+      cargo_test_args: '--release --locked'
 
   test-macos-native:
     name: macOS tests native (xcode-27, shadow)
