@@ -30,7 +30,7 @@ mutants-selftest:
 mutants-diff: mutants-selftest
 	python3 -B scripts/mutants_gate.py "$(BASE)"
 
-# Builds and tests a release. On Linux both link the pinned Crabc libc.
+# Builds and packages a release; on Linux it also runs the tests, both linked against the pinned Crabc libc.
 release:
 	bootstrap/buildlib-tasks tasks/build.xsh $(TARGET)
 

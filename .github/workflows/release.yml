@@ -66,6 +66,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The xcode-27 leg builds the native macOS release artifact; macOS tests run on
+          # ubuntu-26.04-arm under the emulated runtime in test-macos-emulated.
           - runner: xcode-27
             target: aarch64-apple-darwin
           - runner: ubuntu-26.04
@@ -84,7 +86,7 @@ jobs:
           tools: mold
           lock: .github/tools.lock.json
       # rust-toolchain.toml selects the pinned nightly; rustup installs it, with rust-src, on the first cargo call.
-      - name: Build and test the release
+      - name: Build the release
         env:
           TARGET: ${{ matrix.target }}
         run: make release TARGET="$TARGET"
@@ -93,9 +95,20 @@ jobs:
           name: srv-${{ matrix.target }}
           path: srv-*
 
+  test-macos-emulated:
+    name: macOS tests emulated (ubuntu-26.04-arm)
+    uses: laputa-systems/action-macos-27-emulated/.github/workflows/workflow-qualify.yml@lane/workflow-qualify-reusable
+    permissions:
+      contents: read
+    with:
+      consumer: srv
+      repository: laputa-systems/srv
+      commit: ${{ github.sha }}
+      cargo_test_args: '--locked'
+
   release:
     name: Create pre-release
-    needs: [preflight, build]
+    needs: [preflight, build, test-macos-emulated]
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
