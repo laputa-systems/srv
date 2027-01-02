@@ -5,10 +5,6 @@ NAME       := srv
 CARGO ?= $(if $(shell command -v forge 2>/dev/null),forge,cargo)
 HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
-TARGET_ENV := $(shell printf '%s' "$(TARGET)" | tr '[:lower:]-' '[:upper:]_')
-ifeq (,$(findstring -linux-musl,$(TARGET)))
-export CARGO_TARGET_$(TARGET_ENV)_LINKER := clang
-endif
 
 .PHONY: build test lint coverage mutants-selftest mutants-diff release install
 

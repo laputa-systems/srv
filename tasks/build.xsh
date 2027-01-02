@@ -29,14 +29,12 @@ proc linux_release(target: Str) -> Result[Unit, Error] {
 
 proc macos_release(target: Str) -> Result[Unit, Error] {
   let binary = f"target/{target}/dist/srv"
-  env ({CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER: "clang"}) {
-    # RUSTFLAGS replaces the flags in .cargo/config.toml, so the one for macOS is repeated.
-    env ({RUSTFLAGS: f"{RELEASE_FLAGS} -Clink-arg=-Wl,-dead_strip_dylibs"}) {
-      run_program("cargo", ["cargo", "clean", "-p", "srv", "--profile", "dist", "--target", target])?
-      run_program("cargo", ["cargo"] + RELEASE + ["--target", target])?
-    }
-    run_program("cargo", ["cargo", "test", "--release"] + TEST)?
+  # Cargo adds these to the linker flags in .cargo/config.toml. RUSTFLAGS would replace them.
+  env ({CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS: RELEASE_FLAGS}) {
+    run_program("cargo", ["cargo", "clean", "-p", "srv", "--profile", "dist", "--target", target])?
+    run_program("cargo", ["cargo"] + RELEASE + ["--target", target])?
   }
+  run_program("cargo", ["cargo", "test", "--release"] + TEST)?
   fp"{binary}".copy(to: fp"srv-{target}", overwrite: true)?
 }
 
